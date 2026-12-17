@@ -127,6 +127,21 @@ int main(void) { @autoreleasepool {
  assert(([[[[groups snapshotByExcludingRoots:[NSSet setWithObject:@"removed"]] entriesOfType:@"settings"] valueForKey:@"name"] isEqual:@[@"Bluetooth",@"Wi-Fi"]]));
  NSArray *listed=[groups entriesOfType:@"command"];assert(listed.count==SHCommands.entries.count);for(NSDictionary *c in SHCommands.entries)assert([listed containsObject:c]);
  assert([listed.firstObject[@"name"] isEqual:@"Eject All Disks"] && [groups entriesOfType:@"app"].count==1);
+ // App grid search: returns all matching apps in rank then name order, without an 8-item cap, skipping files and excluded roots.
+ NSMutableArray *grid=NSMutableArray.array;
+ for(int i=1;i<=12;i++)[grid addObject:E(i,[NSString stringWithFormat:@"App %02d",i],[NSString stringWithFormat:@"/Applications/App %02d.app",i],@"app")];
+ [grid addObjectsFromArray:@[
+  @{@"id":@20,@"name":@"Visual Studio Code",@"path":@"/Applications/Visual Studio Code.app",@"relative":@"Visual Studio Code.app",@"alias":@"VS Code",@"type":@"app"},
+  @{@"id":@21,@"name":@"Safari",@"path":@"/Applications/Safari.app",@"relative":@"Safari.app",@"alias":@"",@"type":@"app"},
+  @{@"id":@22,@"name":@"App Notes",@"path":@"/work/App Notes.txt",@"relative":@"App Notes.txt",@"alias":@"",@"type":@"file"},
+  @{@"id":@23,@"root":@"removed",@"name":@"App Hidden",@"path":@"/r/App Hidden.app",@"relative":@"App Hidden.app",@"alias":@"",@"type":@"app"},
+ ]];
+ SHSearchSnapshot *apps=[[[SHSearchSnapshot alloc] initWithEntries:grid generation:1] snapshotByExcludingRoots:[NSSet setWithObject:@"removed"]];
+ assert([apps searchApps:@""].count==14 && [apps searchApps:@"   "].count==14);
+ assert([apps searchApps:@"app"].count==12);
+ assert([[[apps searchApps:@"vsc"] firstObject][@"id"] isEqual:@20]);
+ assert([[[apps searchApps:@"safri"] firstObject][@"id"] isEqual:@21]);
+ assert([apps searchApps:@"notes"].count==0 && [apps searchApps:@"hidden"].count==0);
 
  for (int k=0;k<20000;k++) {
   uint32_t a[64],b[64]; uint8_t boundaries[64]; size_t n=arc4random_uniform(64),m=arc4random_uniform(64);

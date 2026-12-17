@@ -89,6 +89,15 @@
 "All %@ copied items are deleted from this Mac. You cannot undo this." = "Les %@ éléments copiés seront supprimés de ce Mac. Vous ne pouvez pas annuler cette action.";
 
 /* No comment */
+"All Apps" = "Toutes les apps";
+
+/* No comment */
+"App Grid" = "Grille d’apps";
+
+/* No comment */
+"App grid" = "Grille d’apps";
+
+/* No comment */
 "Apps are included automatically. Files are searched only inside folders you select. File contents stay unread." = "Les apps sont incluses automatiquement. La recherche de fichiers se limite aux dossiers que vous sélectionnez. Le contenu des fichiers n’est pas lu.";
 
 /* No comment */
@@ -326,7 +335,13 @@
 "Rebuilding a damaged or older catalog. Your selected folders are preserved." = "Reconstruction d’un catalogue endommagé ou ancien. Vos dossiers sélectionnés sont conservés.";
 
 /* No comment */
+"Recent" = "Récentes";
+
+/* No comment */
 "Rechecking changed location" = "Vérification de l’emplacement modifié";
+
+/* No comment */
+"Record app grid shortcut" = "Définir le raccourci de la grille d’apps";
 
 /* No comment */
 "Record clipboard history shortcut" = "Définir le raccourci de l’historique du presse-papiers";
@@ -371,6 +386,7 @@
 "Search This Folder" = "Rechercher dans ce dossier";
 
 /* No comment */
+"Search apps" = "Rechercher des apps";
 
 /* No comment */
 "Search apps and selected folders" = "Rechercher dans les apps et les dossiers sélectionnés";

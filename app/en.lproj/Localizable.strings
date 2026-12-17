@@ -88,6 +88,15 @@
 /* The argument is the number of items */
 "All %@ copied items are deleted from this Mac. You cannot undo this." = "All %@ copied items are deleted from this Mac. You cannot undo this.";
 
+/* Section header in the full-screen app grid for all installed apps; keep it short */
+"All Apps" = "All Apps";
+
+/* Menu bar menu item that opens the full-screen app grid; keep it short */
+"App Grid" = "App Grid";
+
+/* Settings row label for the full-screen app grid shortcut; 160 points wide */
+"App grid" = "App grid";
+
 /* No comment */
 "Apps are included automatically. Files are searched only inside folders you select. File contents stay unread." = "Apps are included automatically. Files are searched only inside folders you select. File contents stay unread.";
 
@@ -327,8 +336,14 @@
 /* No comment */
 "Rebuilding a damaged or older catalog. Your selected folders are preserved." = "Rebuilding a damaged or older catalog. Your selected folders are preserved.";
 
+/* Section header in the full-screen app grid for recently launched apps; keep it short */
+"Recent" = "Recent";
+
 /* State of a search location */
 "Rechecking changed location" = "Rechecking changed location";
+
+/* VoiceOver label of the shortcut button */
+"Record app grid shortcut" = "Record app grid shortcut";
 
 /* VoiceOver label of the shortcut button */
 "Record clipboard history shortcut" = "Record clipboard history shortcut";
@@ -371,6 +386,9 @@
 
 /* Button of the folder selection window */
 "Search This Folder" = "Search This Folder";
+
+/* Placeholder and VoiceOver label of the search field in the full-screen app grid */
+"Search apps" = "Search apps";
 
 /* VoiceOver label of the search field */
 "Search apps and selected folders" = "Search apps and selected folders";

@@ -89,6 +89,15 @@
 "All %@ copied items are deleted from this Mac. You cannot undo this." = "所有%@个已拷贝的项目都将从此Mac上删除。此操作无法撤销。";
 
 /* No comment */
+"All Apps" = "所有 App";
+
+/* No comment */
+"App Grid" = "App 网格";
+
+/* No comment */
+"App grid" = "App 网格";
+
+/* No comment */
 "Apps are included automatically. Files are searched only inside folders you select. File contents stay unread." = "App会自动包含在内。只会搜索你所选文件夹中的文件。不会读取文件内容。";
 
 /* No comment */
@@ -326,7 +335,13 @@
 "Rebuilding a damaged or older catalog. Your selected folders are preserved." = "正在重建已损坏或较旧的索引。你所选的文件夹会被保留。";
 
 /* No comment */
+"Recent" = "最近使用";
+
+/* No comment */
 "Rechecking changed location" = "正在重新检查已更改的位置";
+
+/* No comment */
+"Record app grid shortcut" = "录制 App 网格快捷键";
 
 /* No comment */
 "Record clipboard history shortcut" = "录制剪贴板历史记录快捷键";
@@ -371,6 +386,7 @@
 "Search This Folder" = "搜索此文件夹";
 
 /* No comment */
+"Search apps" = "搜索 App";
 
 /* No comment */
 "Search apps and selected folders" = "搜索App和所选文件夹";

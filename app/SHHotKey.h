@@ -7,8 +7,8 @@
 @property(nonatomic,readonly) NSString *status;
 @property(nonatomic,readonly) NSString *label;
 @property(nonatomic,readonly) NSString *defaultLabel;
-// The app's other shortcut; recordEvent: and useDefault refuse its keys.
-@property(nonatomic,weak) SHHotKey *other;
+// The app's other shortcuts; recordEvent: and useDefault refuse their keys.
+@property(nonatomic,copy) NSArray<SHHotKey *> *others;
 - (BOOL)registerSaved;
 // Stops the shortcut until the next registerSaved, so a recorder in this app can receive its keys.
 - (void)pause;

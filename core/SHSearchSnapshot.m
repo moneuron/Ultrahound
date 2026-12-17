@@ -166,10 +166,60 @@ static BOOL SameText(SHText a,SHText b) {return a.length==b.length && !memcmp(a.
  if(a.compactness!=b.compactness)return a.compactness<b.compactness;
  return a.index<b.index;
 }
+static int CompareAppRank(const void *left,const void *right) {
+ const Ranked *a=(const Ranked *)left,*b=(const Ranked *)right;
+ if((a->worst>4)!=(b->worst>4))return a->worst<=4?-1:1;
+ if(a->named!=b->named)return a->named?-1:1;
+ if(a->worst!=b->worst)return a->worst<b->worst?-1:1;
+ if(a->total!=b->total)return a->total<b->total?-1:1;
+ if(a->compactness!=b->compactness)return a->compactness<b->compactness?-1:1;
+ return a->index<b->index?-1:a->index>b->index?1:0;
+}
 - (NSArray<NSDictionary *> *)entriesOfType:(NSString *)type {
  NSUInteger index=[_types indexOfObject:type];NSMutableArray *found=NSMutableArray.array;
  for(NSUInteger i=0;i<_size;i++){SHRecord r=_records[i];if((r.flags&Kept?[_kept[@(i)][@"type"] isEqual:type]:r.type==index) && ![_excludedRoots containsObject:_roots[r.root]])[found addObject:[self entryAt:i]];}
  return found;
+}
+- (NSArray<NSDictionary *> *)searchApps:(NSString *)query {
+ NSArray *raw=[query componentsSeparatedByCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+ NSMutableArray *terms=NSMutableArray.array;for(NSString *t in raw)if(t.length)[terms addObject:t];
+ if(!terms.count)return [self entriesOfType:@"app"];
+ if(terms.count>SIZE_MAX/sizeof(SHText))return @[];
+ SHText *texts=calloc(terms.count,sizeof(SHText));if(!texts)return @[];
+ BOOL valid=YES;for(NSUInteger j=0;j<terms.count;j++){texts[j]=Text(terms[j]);if(!texts[j].points)valid=NO;}
+ SHText whole=Text([terms componentsJoinedByString:@" "]);if(!whole.points)valid=NO;
+ BOOL *excluded=calloc(MAX(_roots.count,1),sizeof(BOOL));if(!excluded)valid=NO;else for(NSUInteger k=0;k<_roots.count;k++)excluded[k]=[_excludedRoots containsObject:_roots[k]];
+ Ranked *matches=NULL;NSUInteger found=0,capacity=0;
+ if(valid)for(NSUInteger i=0;i<_size;i++){
+  SHRecord rec=_records[i];
+  if(!(rec.flags&App) || excluded[rec.root])continue;
+  Ranked rank={i,0,0,0,0,0,NO,NO};BOOL match=YES;
+  for(NSUInteger j=0;j<terms.count;j++){
+   SHMatch m=sh_match(rec.name,texts[j]),alias=sh_match(_sharedTexts[rec.alias],texts[j]);
+   if(alias.rank<m.rank || (alias.rank==m.rank && alias.compactness<m.compactness))m=alias;
+   if(m.rank==9){
+    m=sh_match_typo(rec.name,texts[j]);alias=sh_match_typo(_sharedTexts[rec.alias],texts[j]);
+    if(alias.rank<m.rank || (alias.rank==m.rank && alias.compactness<m.compactness))m=alias;
+   }
+   if(m.rank==9){match=NO;break;}
+   rank.worst=MAX(rank.worst,m.rank);rank.total+=m.rank;rank.compactness+=m.compactness;
+  }
+  if(!match)continue;
+  rank.named=SameText(rec.name,whole) || SameText(_sharedTexts[rec.alias],whole);
+  if(found==capacity){
+   NSUInteger next=capacity?capacity*2:64;
+   if(next>SIZE_MAX/sizeof(Ranked))break;
+   Ranked *grown=realloc(matches,next*sizeof(Ranked));
+   if(!grown)break;
+   matches=grown;capacity=next;
+  }
+  matches[found++]=rank;
+ }
+ if(found>1)qsort(matches,found,sizeof(Ranked),CompareAppRank);
+ for(NSUInteger j=0;j<terms.count;j++)FreeText(texts[j]);FreeText(whole);free(texts);free(excluded);
+ NSMutableArray *result=[NSMutableArray arrayWithCapacity:found];
+ for(NSUInteger i=0;i<found;i++)[result addObject:[self entryAt:matches[i].index]];
+ free(matches);return result;
 }
 - (NSArray<NSDictionary *> *)search:(NSString *)query cancelled:(BOOL (^)(void))cancelled {return [self search:query preferred:nil cancelled:cancelled];}
 - (NSUInteger)indexOfName:(NSString *)name path:(NSString *)path {

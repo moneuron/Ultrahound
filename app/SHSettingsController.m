@@ -11,7 +11,7 @@ static BOOL SHRelaunch(NSURL *url) {
 }
 // The local monitor sees each key press before the window and the menus, also with Command.
 - (void)record:(id)sender {
- (void)sender;if(_monitor)return;[_hotKey pause];[_hotKey.other pause];self.title=NSLocalizedString(@"Press shortcut…",@"Button in Settings while it records a shortcut; 170 points wide");
+ (void)sender;if(_monitor)return;[_hotKey pause];for(SHHotKey *other in _hotKey.others)[other pause];self.title=NSLocalizedString(@"Press shortcut…",@"Button in Settings while it records a shortcut; 170 points wide");
  __weak typeof(self) weak=self;_monitor=[NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown|NSEventMaskLeftMouseDown|NSEventMaskRightMouseDown handler:^NSEvent *(NSEvent *event){SHShortcutButton *self=weak;if(!self)return event;if(event.type!=NSEventTypeKeyDown){[self stop:nil];return event;}[self stop:event.keyCode==53?nil:event];return nil;}];
  [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(resigned:) name:NSWindowDidResignKeyNotification object:self.window];
 }
@@ -20,15 +20,15 @@ static BOOL SHRelaunch(NSURL *url) {
 // The shortcuts register again before the new keys, so a refused recording keeps its reason in the status.
 - (void)stop:(NSEvent *)keys {
  if(!_monitor)return;[NSEvent removeMonitor:_monitor];_monitor=nil;[NSNotificationCenter.defaultCenter removeObserver:self name:NSWindowDidResignKeyNotification object:self.window];
- [_hotKey registerSaved];[_hotKey.other registerSaved];if(keys)[_hotKey recordEvent:keys];[self showKeys];if(self.changed)self.changed();
+ [_hotKey registerSaved];for(SHHotKey *other in _hotKey.others)[other registerSaved];if(keys)[_hotKey recordEvent:keys];[self showKeys];if(self.changed)self.changed();
 }
 - (void)viewWillMoveToWindow:(NSWindow *)window {if(!window)[self stop:nil];[super viewWillMoveToWindow:window];}
 @end
 @interface SHSettingsController () <NSTableViewDataSource,NSTableViewDelegate>
 @end
 @implementation SHSettingsController {
- SHLibrary *_library;SHHotKey *_hotKey,*_historyKey;NSArray<NSDictionary *> *_roots;
- NSTableView *_table;NSTextField *_message,*_shortcutStatus,*_historyStatus;SHShortcutButton *_recorder,*_historyRecorder;NSButton *_remove,*_reselect,*_spotlight;
+ SHLibrary *_library;SHHotKey *_hotKey,*_historyKey,*_launchpadKey;NSArray<NSDictionary *> *_roots;
+ NSTableView *_table;NSTextField *_message,*_shortcutStatus,*_historyStatus,*_launchpadStatus;SHShortcutButton *_recorder,*_historyRecorder,*_launchpadRecorder;NSButton *_remove,*_reselect,*_spotlight;
 }
 NSTextField *SHLabel(NSView *view,NSString *text,NSRect frame,CGFloat size,BOOL secondary) {
  NSTextField *label=[NSTextField wrappingLabelWithString:text];label.frame=frame;label.font=[NSFont systemFontOfSize:size];if(secondary)label.textColor=NSColor.secondaryLabelColor;[view addSubview:label];return label;
@@ -36,14 +36,14 @@ NSTextField *SHLabel(NSView *view,NSString *text,NSRect frame,CGFloat size,BOOL 
 // The app's languages: the code for AppleLanguages and the name in that language.
 static NSArray<NSArray<NSString *> *> *Languages(void){return @[@[@"en",@"English"],@[@"ja",@"日本語"],@[@"de",@"Deutsch"],@[@"fr",@"Français"],@[@"es",@"Español"],@[@"zh-Hans",@"简体中文"],@[@"pt-BR",@"Português (Brasil)"]];}
 NSButton *SHButton(NSView *view,NSString *title,NSRect frame,id target,SEL action) {NSButton *button=[NSButton buttonWithTitle:title target:target action:action];button.frame=frame;[view addSubview:button];return button;}
-- (instancetype)initWithLibrary:(SHLibrary *)library hotKey:(SHHotKey *)hotKey historyKey:(SHHotKey *)historyKey {
- NSWindow *window=[[NSWindow alloc] initWithContentRect:NSMakeRect(0,0,740,834) styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskMiniaturizable backing:NSBackingStoreBuffered defer:NO];
+- (instancetype)initWithLibrary:(SHLibrary *)library hotKey:(SHHotKey *)hotKey historyKey:(SHHotKey *)historyKey launchpadKey:(SHHotKey *)launchpadKey {
+ NSWindow *window=[[NSWindow alloc] initWithContentRect:NSMakeRect(0,0,740,858) styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskMiniaturizable backing:NSBackingStoreBuffered defer:NO];
  if(!(self=[super initWithWindow:window]))return nil;
- _library=library;_hotKey=hotKey;_historyKey=historyKey;_roots=@[];window.title=NSLocalizedString(@"Ultrahound Settings",@"Settings window title");window.releasedWhenClosed=NO;window.accessibilityIdentifier=@"ultrahound.settings";
+ _library=library;_hotKey=hotKey;_historyKey=historyKey;_launchpadKey=launchpadKey;_roots=@[];window.title=NSLocalizedString(@"Ultrahound Settings",@"Settings window title");window.releasedWhenClosed=NO;window.accessibilityIdentifier=@"ultrahound.settings";
  NSView *view=window.contentView;
- SHLabel(view,NSLocalizedString(@"Your apps. Your folders. A shortcut away.",@"Heading at the top of Settings"),NSMakeRect(24,540,690,30),22,NO);
- SHLabel(view,NSLocalizedString(@"Apps are included automatically. Files are searched only inside folders you select. File contents stay unread.",nil),NSMakeRect(24,492,690,40),13,YES);
- NSScrollView *scroll=[[NSScrollView alloc] initWithFrame:NSMakeRect(24,326,692,156)];scroll.hasVerticalScroller=YES;scroll.borderType=NSBezelBorder;
+ SHLabel(view,NSLocalizedString(@"Your apps. Your folders. A shortcut away.",@"Heading at the top of Settings"),NSMakeRect(24,500,690,30),22,NO);
+ SHLabel(view,NSLocalizedString(@"Apps are included automatically. Files are searched only inside folders you select. File contents stay unread.",nil),NSMakeRect(24,452,690,40),13,YES);
+ NSScrollView *scroll=[[NSScrollView alloc] initWithFrame:NSMakeRect(24,326,692,116)];scroll.hasVerticalScroller=YES;scroll.borderType=NSBezelBorder;
  _table=[[NSTableView alloc] initWithFrame:scroll.bounds];_table.headerView=nil;_table.rowHeight=49;_table.delegate=self;_table.dataSource=self;_table.allowsEmptySelection=YES;_table.accessibilityIdentifier=@"ultrahound.locations";_table.accessibilityLabel=NSLocalizedString(@"Search locations and coverage",@"VoiceOver label of the list of search locations");NSTableColumn *column=[[NSTableColumn alloc] initWithIdentifier:@"location"];column.width=670;[_table addTableColumn:column];scroll.documentView=_table;[view addSubview:scroll];
  SHButton(view,NSLocalizedString(@"Add Folder…",@"Settings button; 120 points wide"),NSMakeRect(20,286,120,32),self,@selector(add:));
  _remove=SHButton(view,NSLocalizedString(@"Remove",@"Settings button: remove the selected search location; 90 points wide"),NSMakeRect(144,286,90,32),self,@selector(remove:));
@@ -61,12 +61,19 @@ NSButton *SHButton(NSView *view,NSString *title,NSRect frame,id target,SEL actio
  _spotlight=[NSButton checkboxWithTitle:NSLocalizedString(@"Use ⌘Space in place of Spotlight",@"Settings check box") target:self action:@selector(spotlight:)];_spotlight.frame=NSMakeRect(24,58,690,24);_spotlight.accessibilityIdentifier=@"ultrahound.spotlight";[view addSubview:_spotlight];
  SHLabel(view,NSLocalizedString(@"Turns off Spotlight’s ⌘Space shortcut and opens Ultrahound with ⌘Space. To give ⌘Space back to Spotlight, turn this off, or choose Uninstall Ultrahound… in the menu bar.",@"Uninstall Ultrahound… is a menu item title"),NSMakeRect(44,15,670,38),11,YES);
  // The clipboard history row sits under the search shortcut text, with its status under it.
- for(NSView *v in view.subviews)[v setFrameOrigin:NSMakePoint(v.frame.origin.x,v.frame.origin.y+96)];
- SHLabel(view,NSLocalizedString(@"Clipboard",@"Section label: the clipboard history; Settings row label (160 points wide) and search panel band; keep it short"),NSMakeRect(24,68,160,24),15,NO);
- _historyRecorder=[[SHShortcutButton alloc] initWithFrame:NSMakeRect(189,62,170,32) hotKey:historyKey];_historyRecorder.accessibilityLabel=NSLocalizedString(@"Record clipboard history shortcut",@"VoiceOver label of the shortcut button");[view addSubview:_historyRecorder];
+ for(NSView *v in view.subviews)[v setFrameOrigin:NSMakePoint(v.frame.origin.x,v.frame.origin.y+80)];
+ SHLabel(view,NSLocalizedString(@"Clipboard",@"Section label: the clipboard history; Settings row label (160 points wide) and search panel band; keep it short"),NSMakeRect(24,52,160,24),15,NO);
+ _historyRecorder=[[SHShortcutButton alloc] initWithFrame:NSMakeRect(189,46,170,32) hotKey:historyKey];_historyRecorder.accessibilityLabel=NSLocalizedString(@"Record clipboard history shortcut",@"VoiceOver label of the shortcut button");[view addSubview:_historyRecorder];
  _historyRecorder.changed=^{[weak shortcutStatus];};
- SHButton(view,[NSString stringWithFormat:NSLocalizedString(@"Use %@",@"Settings button that restores the default shortcut; the argument is a shortcut such as ⌥⌘V; 120 points wide"),historyKey.defaultLabel],NSMakeRect(365,62,120,32),self,@selector(defaultHistoryShortcut:));
- _historyStatus=SHLabel(view,@"",NSMakeRect(24,12,690,44),12,NO);_historyStatus.accessibilityIdentifier=@"ultrahound.history.shortcut.status";
+ SHButton(view,[NSString stringWithFormat:NSLocalizedString(@"Use %@",@"Settings button that restores the default shortcut; the argument is a shortcut such as ⌥⌘V; 120 points wide"),historyKey.defaultLabel],NSMakeRect(365,46,120,32),self,@selector(defaultHistoryShortcut:));
+ _historyStatus=SHLabel(view,@"",NSMakeRect(24,10,690,32),12,NO);_historyStatus.accessibilityIdentifier=@"ultrahound.history.shortcut.status";
+ // The app grid row sits under the clipboard row, with its status under it.
+ for(NSView *v in view.subviews)[v setFrameOrigin:NSMakePoint(v.frame.origin.x,v.frame.origin.y+80)];
+ SHLabel(view,NSLocalizedString(@"App grid",@"Settings row label for the full-screen app grid shortcut; 160 points wide"),NSMakeRect(24,52,160,24),15,NO);
+ _launchpadRecorder=[[SHShortcutButton alloc] initWithFrame:NSMakeRect(189,46,170,32) hotKey:launchpadKey];_launchpadRecorder.accessibilityLabel=NSLocalizedString(@"Record app grid shortcut",@"VoiceOver label of the shortcut button");[view addSubview:_launchpadRecorder];
+ _launchpadRecorder.changed=^{[weak shortcutStatus];};
+ SHButton(view,[NSString stringWithFormat:NSLocalizedString(@"Use %@",@"Settings button that restores the default shortcut; the argument is a shortcut such as ⌥⌘V; 120 points wide"),launchpadKey.defaultLabel],NSMakeRect(365,46,120,32),self,@selector(defaultLaunchpadShortcut:));
+ _launchpadStatus=SHLabel(view,@"",NSMakeRect(24,10,690,32),12,NO);_launchpadStatus.accessibilityIdentifier=@"ultrahound.launchpad.shortcut.status";
  // The web search row sits under the clipboard row.
  for(NSView *v in view.subviews)[v setFrameOrigin:NSMakePoint(v.frame.origin.x,v.frame.origin.y+44)];
  SHLabel(view,NSLocalizedString(@"Web search",@"Settings row label; 160 points wide"),NSMakeRect(24,24,160,24),15,NO);
@@ -87,7 +94,7 @@ NSButton *SHButton(NSView *view,NSString *title,NSRect frame,id target,SEL actio
  [self shortcutStatus];[self updateButtons];[window center];return self;
 }
 - (void)show {[_table reloadData];[_table deselectAll:nil];[NSApp activateIgnoringOtherApps:YES];[self.window makeKeyAndOrderFront:nil];[self shortcutStatus];}
-- (void)shortcutStatus {[_recorder showKeys];[_historyRecorder showKeys];_spotlight.state=SHSpotlightEnabled(SHHotKey.spotlightHotKeys)?NSControlStateValueOff:NSControlStateValueOn;_shortcutStatus.stringValue=_hotKey.status?:NSLocalizedString(@"Use Search in the menu bar while setting up your shortcut.",@"Search is the menu item title");_historyStatus.stringValue=_historyKey.status?:@"";}
+- (void)shortcutStatus {[_recorder showKeys];[_historyRecorder showKeys];[_launchpadRecorder showKeys];_spotlight.state=SHSpotlightEnabled(SHHotKey.spotlightHotKeys)?NSControlStateValueOff:NSControlStateValueOn;_shortcutStatus.stringValue=_hotKey.status?:NSLocalizedString(@"Use Search in the menu bar while setting up your shortcut.",@"Search is the menu item title");_historyStatus.stringValue=_historyKey.status?:@"";_launchpadStatus.stringValue=_launchpadKey.status?:@"";}
 - (void)updateRoots:(NSArray<NSDictionary *> *)roots message:(NSString *)message {
  NSInteger selected=_table.selectedRow;NSString *identifier=selected>=0 && selected<(NSInteger)_roots.count?_roots[(NSUInteger)selected][@"id"]:nil;
  // A closed window keeps the roots and reloads when it opens (a minimized window counts as open, since the Dock restores it without show): each reload leaves AppKit dependency records behind, and index updates come often.
@@ -113,8 +120,9 @@ void SHChooseFolders(NSWindow *window,SHLibrary *library,NSString *replacing) {
 - (void)remove:(id)sender {(void)sender;if(self.selectedRoot)[_library removeRoot:self.selectedRoot];}
 - (void)refresh:(id)sender {(void)sender;[_library refresh];}
 - (void)exclude:(NSButton *)sender {[_library setExcludeGenerated:sender.state==NSControlStateValueOn];}
-- (void)retry:(id)sender {(void)sender;[_hotKey registerSaved];[_historyKey registerSaved];[self shortcutStatus];}
+- (void)retry:(id)sender {(void)sender;[_hotKey registerSaved];[_historyKey registerSaved];[_launchpadKey registerSaved];[self shortcutStatus];}
 - (void)defaultHistoryShortcut:(id)sender {(void)sender;[_historyKey useDefault];[self shortcutStatus];}
+- (void)defaultLaunchpadShortcut:(id)sender {(void)sender;[_launchpadKey useDefault];[self shortcutStatus];}
 - (void)spotlight:(NSButton *)sender {
  BOOL saved=[_hotKey replaceSpotlight:sender.state==NSControlStateValueOn];[self shortcutStatus];
  if(!saved)_shortcutStatus.stringValue=NSLocalizedString(@"macOS did not save the Spotlight shortcut. Change it in Keyboard Settings….",@"Keyboard Settings… is the button title");

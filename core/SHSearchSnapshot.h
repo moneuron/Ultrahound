@@ -16,6 +16,8 @@ NSString *SHCategoryName(NSString *category);
 - (SHSearchSnapshot *)snapshotByExcludingRoots:(NSSet<NSString *> *)roots;
 // Every entry of type, in name order, without the excluded roots.
 - (NSArray<NSDictionary *> *)entriesOfType:(NSString *)type;
+// Every app entry matching query, ranked by match quality and name order, without the excluded roots. Empty query returns all apps in name order.
+- (NSArray<NSDictionary *> *)searchApps:(NSString *)query;
 - (NSArray<NSDictionary *> *)search:(NSString *)query cancelled:(BOOL (^_Nullable)(void))cancelled;
 // preferred lists results the user opened before (name, path, and "same" for the exact query), best first; matching ones lead the results.
 - (NSArray<NSDictionary *> *)search:(NSString *)query preferred:(nullable NSArray<NSDictionary *> *)preferred cancelled:(BOOL (^_Nullable)(void))cancelled;

@@ -17,7 +17,7 @@ void SHChooseFolders(NSWindow *window,SHLibrary *library,NSString *replacing);
 - (void)showKeys;
 @end
 @interface SHSettingsController : NSWindowController
-- (instancetype)initWithLibrary:(SHLibrary *)library hotKey:(SHHotKey *)hotKey historyKey:(SHHotKey *)historyKey;
+- (instancetype)initWithLibrary:(SHLibrary *)library hotKey:(SHHotKey *)hotKey historyKey:(SHHotKey *)historyKey launchpadKey:(SHHotKey *)launchpadKey;
 - (void)updateRoots:(NSArray<NSDictionary *> *)roots message:(NSString *)message;
 - (void)show;
 @end
