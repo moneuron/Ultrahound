@@ -225,6 +225,12 @@
 /* No comment */
 "Hidden descendants, package contents, online-only placeholders, and Ultrahound’s own data are skipped. Symbolic links are listed without following them." = "Hidden descendants, package contents, online-only placeholders, and Ultrahound’s own data are skipped. Symbolic links are listed without following them.";
 
+/* Context menu item to hide an app from the full-screen app grid */
+"Hide from Launchpad" = "Hide from Launchpad";
+
+/* Tooltip and VoiceOver label of the hidden-apps toggle button when hidden apps are shown */
+"Hide hidden apps" = "Hide hidden apps";
+
 /* State of a search location during its scan */
 "Indexing" = "Indexing";
 
@@ -422,6 +428,18 @@
 
 /* Menu bar menu item; keep it short */
 "Settings…" = "Settings…";
+
+/* Tooltip and VoiceOver label of the hidden-apps toggle button when multiple apps are hidden; the argument is a number above 1 */
+"Show %@ hidden apps" = "Show %@ hidden apps";
+
+/* Tooltip and VoiceOver label of the hidden-apps toggle button when 1 app is hidden */
+"Show 1 hidden app" = "Show 1 hidden app";
+
+/* Context menu item on the hidden-apps toggle button in the app grid */
+"Show All Hidden Apps" = "Show All Hidden Apps";
+
+/* Context menu item to unhide an app in the full-screen app grid */
+"Show in Launchpad" = "Show in Launchpad";
 
 /* System command name in search results */
 "Shut Down" = "Shut Down";

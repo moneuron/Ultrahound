@@ -2,6 +2,7 @@
 #import "SHMetrics.h"
 static NSUserInterfaceItemIdentifier const ItemIdentifier=@"app";
 static NSUserInterfaceItemIdentifier const HeaderIdentifier=@"header";
+static NSString *const HiddenAppsDefaultsKey=@"HiddenLaunchpadAppIDs";
 static const CGFloat ItemWidth=136,ItemHeight=146,IconSize=88,MinSpacing=22,LineSpacing=22,HeaderHeight=34;
 @interface SHLaunchpadPanel : NSPanel
 @property(copy) void (^dismiss)(void);
@@ -27,6 +28,31 @@ static const CGFloat ItemWidth=136,ItemHeight=146,IconSize=88,MinSpacing=22,Line
 @end
 @implementation SHLaunchpadSearchBox
 - (void)mouseDown:(NSEvent *)event {(void)event;if(_field)[self.window makeFirstResponder:_field];}
+@end
+@interface SHLaunchpadHiddenButton : NSButton
+@property(nonatomic) BOOL activeState;
+@end
+@implementation SHLaunchpadHiddenButton {NSTrackingArea *_area;BOOL _hovered;}
+- (instancetype)initWithFrame:(NSRect)frame {
+ if((self=[super initWithFrame:frame])){
+  self.bordered=NO;self.imagePosition=NSImageOnly;self.wantsLayer=YES;self.layer.cornerRadius=7;
+  [self updateAppearance];
+ }
+ return self;
+}
+- (void)updateAppearance {
+ self.contentTintColor=(_activeState || _hovered)?NSColor.labelColor:NSColor.secondaryLabelColor;
+ self.layer.backgroundColor=_activeState?[NSColor colorWithWhite:1 alpha:0.16].CGColor:_hovered?[NSColor colorWithWhite:1 alpha:0.10].CGColor:nil;
+}
+- (void)setActiveState:(BOOL)activeState {if(_activeState!=activeState){_activeState=activeState;[self updateAppearance];}}
+- (void)updateTrackingAreas {
+ [super updateTrackingAreas];if(_area)[self removeTrackingArea:_area];
+ _area=[[NSTrackingArea alloc] initWithRect:NSZeroRect options:NSTrackingMouseEnteredAndExited|NSTrackingActiveAlways|NSTrackingInVisibleRect owner:self userInfo:nil];
+ [self addTrackingArea:_area];
+}
+- (void)mouseEntered:(NSEvent *)event {(void)event;_hovered=YES;[self updateAppearance];}
+- (void)mouseExited:(NSEvent *)event {(void)event;_hovered=NO;[self updateAppearance];}
+- (void)resetCursorRects {[self addCursorRect:self.bounds cursor:NSCursor.pointingHandCursor];}
 @end
 @interface SHLaunchpadScrollView : NSScrollView
 @property(copy) void (^clickedBackground)(void);
@@ -57,6 +83,7 @@ static const CGFloat ItemWidth=136,ItemHeight=146,IconSize=88,MinSpacing=22,Line
 @interface SHLaunchpadItemView : NSView
 @property(nonatomic) BOOL hovered;
 @property(nonatomic) BOOL selectedState;
+@property(nonatomic) BOOL dimmed;
 @end
 @implementation SHLaunchpadItemView
 - (instancetype)initWithFrame:(NSRect)frame {
@@ -76,6 +103,7 @@ static const CGFloat ItemWidth=136,ItemHeight=146,IconSize=88,MinSpacing=22,Line
 }
 - (void)setHovered:(BOOL)hovered {if(_hovered!=hovered){_hovered=hovered;[self updateAppearance];}}
 - (void)setSelectedState:(BOOL)selectedState {if(_selectedState!=selectedState){_selectedState=selectedState;[self updateAppearance];}}
+- (void)setDimmed:(BOOL)dimmed {if(_dimmed!=dimmed){_dimmed=dimmed;self.alphaValue=dimmed?0.45:1.0;}}
 - (void)resetCursorRects {[self addCursorRect:self.bounds cursor:NSCursor.pointingHandCursor];}
 - (NSView *)hitTest:(NSPoint)point {return NSPointInRect(point,self.frame)?self:nil;}
 @end
@@ -96,13 +124,14 @@ static const CGFloat ItemWidth=136,ItemHeight=146,IconSize=88,MinSpacing=22,Line
 - (void)setSelected:(BOOL)selected {[super setSelected:selected];((SHLaunchpadItemView *)self.view).selectedState=selected;}
 - (void)prepareForReuse {
  [super prepareForReuse];_appPath=nil;self.imageView.image=nil;self.textField.stringValue=@"";
- SHLaunchpadItemView *view=(SHLaunchpadItemView *)self.view;view.hovered=NO;view.selectedState=NO;
+ SHLaunchpadItemView *view=(SHLaunchpadItemView *)self.view;view.hovered=NO;view.selectedState=NO;view.dimmed=NO;view.alphaValue=1.0;
 }
 @end
 @interface SHLaunchpadCollectionView : NSCollectionView
 @property(copy) void (^selectItem)(NSIndexPath *indexPath);
 @property(copy) void (^activateItem)(NSIndexPath *indexPath,BOOL reveal);
 @property(copy) void (^hoverItem)(NSIndexPath *indexPath);
+@property(copy) NSMenu *(^contextMenuForItem)(NSIndexPath *indexPath);
 @property(copy) void (^clickedBackground)(void);
 @property(nonatomic) BOOL scrolling;
 @end
@@ -121,6 +150,11 @@ static const CGFloat ItemWidth=136,ItemHeight=146,IconSize=88,MinSpacing=22,Line
  if(self.hoverItem)self.hoverItem(indexPath);
 }
 - (void)mouseExited:(NSEvent *)event {(void)event;if(self.hoverItem)self.hoverItem(nil);}
+- (NSMenu *)menuForEvent:(NSEvent *)event {
+ NSPoint point=[self convertPoint:event.locationInWindow fromView:nil];
+ NSIndexPath *indexPath=[self indexPathForItemAtPoint:point];
+ return indexPath && self.contextMenuForItem?self.contextMenuForItem(indexPath):nil;
+}
 - (void)mouseDown:(NSEvent *)event {
  NSPoint point=[self convertPoint:event.locationInWindow fromView:nil];
  NSIndexPath *indexPath=[self indexPathForItemAtPoint:point];
@@ -139,8 +173,11 @@ static const CGFloat ItemWidth=136,ItemHeight=146,IconSize=88,MinSpacing=22,Line
 @end
 @implementation SHLaunchpadController {
  SHSearchSnapshot *_snapshot;
- NSArray<NSDictionary *> *_allApps,*_recentApps,*_filteredApps;
- BOOL _dirty,_showingRecent;
+ NSArray<NSDictionary *> *_allApps,*_visibleApps,*_recentApps,*_filteredApps;
+ NSMutableSet<NSString *> *_hiddenIDs;
+ NSMutableDictionary<NSString *,NSString *> *_appIDs;
+ NSUInteger _hiddenCount;
+ BOOL _dirty,_showingRecent,_showingHidden;
  NSIndexPath *_selectedIndexPath,*_hoveredIndexPath;
  NSUInteger _columns;
  CGFloat _insetX;
@@ -148,6 +185,7 @@ static const CGFloat ItemWidth=136,ItemHeight=146,IconSize=88,MinSpacing=22,Line
  SHLaunchpadBackdropView *_backdrop;
  NSView *_tint;
  SHLaunchpadSearchBox *_searchBox;
+ SHLaunchpadHiddenButton *_hiddenButton;
  NSImageView *_glass;
  NSTextField *_field,*_empty;
  SHLaunchpadScrollView *_scroll;
@@ -161,7 +199,9 @@ static const CGFloat ItemWidth=136,ItemHeight=146,IconSize=88,MinSpacing=22,Line
  NSRect initial=NSScreen.mainScreen?NSScreen.mainScreen.frame:NSMakeRect(0,0,1280,800);
  SHLaunchpadPanel *panel=[[SHLaunchpadPanel alloc] initWithContentRect:initial styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
  if(!(self=[super initWithWindow:panel]))return nil;
- _allApps=@[];_recentApps=@[];_filteredApps=@[];_columns=1;_insetX=32;_dirty=YES;
+ _allApps=@[];_visibleApps=@[];_recentApps=@[];_filteredApps=@[];_columns=1;_insetX=32;_dirty=YES;
+ NSArray<NSString *> *saved=[NSUserDefaults.standardUserDefaults stringArrayForKey:HiddenAppsDefaultsKey];
+ _hiddenIDs=saved?[NSMutableSet setWithArray:saved]:NSMutableSet.set;_appIDs=NSMutableDictionary.dictionary;
  _icons=NSCache.new;_icons.countLimit=512;_loadingIcons=NSMutableSet.set;
  _iconQueue=dispatch_queue_create("com.ultrahound.launchpad.icons",dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL,QOS_CLASS_USER_INITIATED,0));
  panel.title=@"Ultrahound";panel.level=NSStatusWindowLevel+1;panel.hidesOnDeactivate=NO;
@@ -191,6 +231,13 @@ static const CGFloat ItemWidth=136,ItemHeight=146,IconSize=88,MinSpacing=22,Line
  _field.placeholderString=NSLocalizedString(@"Search apps",@"Placeholder and VoiceOver label of the search field in the full-screen app grid");
  _field.accessibilityIdentifier=@"ultrahound.launchpad.input";_field.accessibilityLabel=_field.placeholderString;
  [_searchBox addSubview:_field];_searchBox.field=_field;
+ _hiddenButton=[[SHLaunchpadHiddenButton alloc] initWithFrame:NSMakeRect(0,0,28,28)];
+ _hiddenButton.target=self;_hiddenButton.action=@selector(toggleHiddenApps:);_hiddenButton.hidden=YES;
+ _hiddenButton.accessibilityIdentifier=@"ultrahound.launchpad.hidden";
+ NSMenu *hiddenMenu=NSMenu.new;
+ NSMenuItem *showAll=[hiddenMenu addItemWithTitle:NSLocalizedString(@"Show All Hidden Apps",@"Context menu item on the hidden-apps toggle button in the app grid") action:@selector(unhideAllApps:) keyEquivalent:@""];
+ showAll.target=self;_hiddenButton.menu=hiddenMenu;
+ [_backdrop addSubview:_hiddenButton];
  _scroll=[[SHLaunchpadScrollView alloc] initWithFrame:NSZeroRect];
  _scroll.drawsBackground=NO;_scroll.hasVerticalScroller=YES;_scroll.hasHorizontalScroller=NO;_scroll.autohidesScrollers=YES;
  _scroll.clickedBackground=^{[weak dismiss:YES];};
@@ -210,6 +257,7 @@ static const CGFloat ItemWidth=136,ItemHeight=146,IconSize=88,MinSpacing=22,Line
  _collectionView.selectItem=^(NSIndexPath *indexPath){[weak selectIndexPath:indexPath scroll:NO];};
  _collectionView.activateItem=^(NSIndexPath *indexPath,BOOL reveal){[weak launchIndexPath:indexPath reveal:reveal];};
  _collectionView.hoverItem=^(NSIndexPath *indexPath){[weak setHoveredIndexPath:indexPath];};
+ _collectionView.contextMenuForItem=^NSMenu *(NSIndexPath *indexPath){return [weak contextMenuForIndexPath:indexPath];};
  _collectionView.clickedBackground=^{[weak dismiss:YES];};
  _scroll.documentView=_collectionView;[_backdrop addSubview:_scroll];
  _empty=[NSTextField labelWithString:NSLocalizedString(@"No matches",@"Label above the result list")];
@@ -248,6 +296,7 @@ static const CGFloat ItemWidth=136,ItemHeight=146,IconSize=88,MinSpacing=22,Line
  _glass.frame=NSMakeRect(12,floor((searchH-18)/2),18,18);
  NSRect fieldFrame=NSMakeRect(36,floor((searchH-22)/2),searchW-48,22);_field.frame=fieldFrame;
  fieldFrame.origin.y+=_field.firstBaselineOffsetFromTop-NSHeight(_field.bounds)/2-(_field.font.ascender+_field.font.descender)/2;_field.frame=fieldFrame;
+ [self layoutHiddenButton];
  CGFloat scrollH=MAX(0,NSMinY(_searchBox.frame)-20);
  _scroll.frame=NSMakeRect(0,0,size.width,scrollH);
  _empty.frame=NSMakeRect(24,floor(scrollH*0.55),MAX(0,size.width-48),28);
@@ -265,6 +314,51 @@ static const CGFloat ItemWidth=136,ItemHeight=146,IconSize=88,MinSpacing=22,Line
  _snapshot=snapshot;_dirty=YES;
  if(self.window.isVisible)[self refreshApps];
 }
+- (void)layoutHiddenButton {
+ NSSize size=self.window.contentView.bounds.size;if(size.width<=0)return;
+ CGFloat buttonSize=28;
+ CGFloat x=MIN(NSMaxX(_searchBox.frame)+8,MAX(16,size.width-16-buttonSize));
+ CGFloat y=NSMinY(_searchBox.frame)+floor((NSHeight(_searchBox.frame)-buttonSize)/2);
+ _hiddenButton.frame=NSMakeRect(x,y,buttonSize,buttonSize);
+}
+- (void)updateHiddenButton {
+ _hiddenButton.hidden=_hiddenCount==0;
+ if(_hiddenCount==0)return;
+ NSString *count=[NSNumberFormatter localizedStringFromNumber:@(_hiddenCount) numberStyle:NSNumberFormatterDecimalStyle];
+ NSString *tip=_showingHidden?NSLocalizedString(@"Hide hidden apps",@"Tooltip and VoiceOver label of the hidden-apps toggle button when hidden apps are shown"):(_hiddenCount==1?NSLocalizedString(@"Show 1 hidden app",@"Tooltip and VoiceOver label of the hidden-apps toggle button when 1 app is hidden"):[NSString stringWithFormat:NSLocalizedString(@"Show %@ hidden apps",@"Tooltip and VoiceOver label of the hidden-apps toggle button when multiple apps are hidden; the argument is a number above 1"),count]);
+ _hiddenButton.image=[[NSImage imageWithSystemSymbolName:_showingHidden?@"eye":@"eye.slash" accessibilityDescription:tip] imageWithSymbolConfiguration:[NSImageSymbolConfiguration configurationWithPointSize:14 weight:NSFontWeightRegular]];
+ _hiddenButton.activeState=_showingHidden;
+ _hiddenButton.toolTip=tip;_hiddenButton.accessibilityLabel=tip;
+ [self layoutHiddenButton];
+}
+- (NSString *)appIdentifierForApp:(NSDictionary *)app {
+ NSString *path=app[@"path"];if(!path.length)return @"";
+ NSString *cached=_appIDs[path];if(cached)return cached;
+ NSString *bundleID=[NSBundle bundleWithPath:path].bundleIdentifier;
+ NSString *identifier=bundleID.length?bundleID:path;
+ _appIDs[path]=identifier;return identifier;
+}
+- (BOOL)isAppHidden:(NSDictionary *)app {
+ if(!_hiddenIDs.count)return NO;
+ return [_hiddenIDs containsObject:[self appIdentifierForApp:app]];
+}
+- (void)saveHiddenIDs {
+ if(_hiddenIDs.count)[NSUserDefaults.standardUserDefaults setObject:[_hiddenIDs.allObjects sortedArrayUsingSelector:@selector(compare:)] forKey:HiddenAppsDefaultsKey];
+ else [NSUserDefaults.standardUserDefaults removeObjectForKey:HiddenAppsDefaultsKey];
+}
+- (void)rebuildVisibleApps {
+ _hiddenCount=0;
+ if(!_hiddenIDs.count){_showingHidden=NO;_visibleApps=_allApps;[self updateHiddenButton];return;}
+ NSMutableArray<NSDictionary *> *visible=[NSMutableArray arrayWithCapacity:_allApps.count];
+ for(NSDictionary *app in _allApps){
+  BOOL hidden=[self isAppHidden:app];
+  if(hidden)_hiddenCount++;
+  if(!hidden || _showingHidden)[visible addObject:app];
+ }
+ if(_hiddenCount==0)_showingHidden=NO;
+ _visibleApps=_showingHidden?_allApps:visible;
+ [self updateHiddenButton];
+}
 - (void)rebuildRecentApps {
  if(!_usage || !_allApps.count){_recentApps=@[];return;}
  NSMutableDictionary<NSString *,NSDictionary *> *byPath=[NSMutableDictionary dictionaryWithCapacity:_allApps.count];
@@ -272,17 +366,18 @@ static const CGFloat ItemWidth=136,ItemHeight=146,IconSize=88,MinSpacing=22,Line
  NSMutableArray<NSDictionary *> *recent=[NSMutableArray arrayWithCapacity:6];
  for(NSDictionary *pref in [_usage preferredForQuery:@""]){
   NSDictionary *app=byPath[pref[@"path"]];
-  if(app){[recent addObject:app];if(recent.count==6)break;}
+  if(app && (![self isAppHidden:app] || _showingHidden)){[recent addObject:app];if(recent.count==6)break;}
  }
  _recentApps=recent;
 }
 - (void)refreshApps {
  _allApps=_snapshot?[_snapshot entriesOfType:@"app"]:@[];_dirty=NO;
+ [self rebuildVisibleApps];
  [self rebuildRecentApps];
- [self applyFilter];
+ [self applyFilterPreservingScroll:NO];
 }
 - (NSArray<NSDictionary *> *)appsInSection:(NSInteger)section {
- if(_showingRecent)return section==0?_recentApps:_allApps;
+ if(_showingRecent)return section==0?_recentApps:_visibleApps;
  return section==0?_filteredApps:@[];
 }
 - (NSDictionary *)appAtIndexPath:(NSIndexPath *)indexPath {
@@ -290,7 +385,7 @@ static const CGFloat ItemWidth=136,ItemHeight=146,IconSize=88,MinSpacing=22,Line
  NSArray<NSDictionary *> *apps=[self appsInSection:indexPath.section];
  return (NSUInteger)indexPath.item<apps.count?apps[(NSUInteger)indexPath.item]:nil;
 }
-- (BOOL)hasAnyApps {return _showingRecent?(_recentApps.count>0 || _allApps.count>0):_filteredApps.count>0;}
+- (BOOL)hasAnyApps {return _showingRecent?(_recentApps.count>0 || _visibleApps.count>0):_filteredApps.count>0;}
 - (NSIndexPath *)firstIndexPath {
  NSInteger sections=_showingRecent?2:1;
  for(NSInteger s=0;s<sections;s++)if([self appsInSection:s].count>0)return [NSIndexPath indexPathForItem:0 inSection:s];
@@ -301,22 +396,72 @@ static const CGFloat ItemWidth=136,ItemHeight=146,IconSize=88,MinSpacing=22,Line
  for(NSInteger s=sections-1;s>=0;s--){NSUInteger c=[self appsInSection:s].count;if(c>0)return [NSIndexPath indexPathForItem:(NSInteger)(c-1) inSection:s];}
  return nil;
 }
-- (void)applyFilter {
+- (void)applyFilterPreservingScroll:(BOOL)preserveScroll {
+ NSPoint origin=_scroll.contentView.bounds.origin;
  NSString *query=[_field.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
  [self setHoveredIndexPath:nil];
  if(query.length){
   _showingRecent=NO;
-  _filteredApps=_snapshot?[_snapshot searchApps:query]:@[];
+  NSArray<NSDictionary *> *matches=_snapshot?[_snapshot searchApps:query]:@[];
+  if(_hiddenIDs.count && !_showingHidden){
+   NSMutableArray<NSDictionary *> *kept=[NSMutableArray arrayWithCapacity:matches.count];
+   for(NSDictionary *app in matches)if(![self isAppHidden:app])[kept addObject:app];
+   matches=kept;
+  }
+  _filteredApps=matches;
   _selectedIndexPath=_filteredApps.count?[NSIndexPath indexPathForItem:0 inSection:0]:nil;
  }else{
   _showingRecent=_recentApps.count>0;
-  _filteredApps=_allApps;
+  _filteredApps=_visibleApps;
   _selectedIndexPath=nil;
  }
  [_collectionView reloadData];
  [self syncSelectionScroll:NO];
- [_scroll.contentView scrollToPoint:NSZeroPoint];[_scroll reflectScrolledClipView:_scroll.contentView];
+ if(preserveScroll){
+  CGFloat maxY=MAX(0,NSHeight(_collectionView.frame)-NSHeight(_scroll.contentView.bounds));
+  [_scroll.contentView scrollToPoint:NSMakePoint(0,MIN(origin.y,maxY))];
+ }else{
+  [_scroll.contentView scrollToPoint:NSZeroPoint];
+ }
+ [_scroll reflectScrolledClipView:_scroll.contentView];
  _empty.hidden=!_snapshot || self.hasAnyApps;
+}
+- (void)toggleHiddenApps:(id)sender {
+ (void)sender;if(_hiddenCount==0)return;
+ _showingHidden=!_showingHidden;
+ [self rebuildVisibleApps];[self rebuildRecentApps];[self applyFilterPreservingScroll:YES];
+ [self.window makeFirstResponder:_field];
+}
+- (void)unhideAllApps:(id)sender {
+ (void)sender;if(!_hiddenIDs.count)return;
+ [_hiddenIDs removeAllObjects];[self saveHiddenIDs];_showingHidden=NO;
+ [self rebuildVisibleApps];[self rebuildRecentApps];[self applyFilterPreservingScroll:YES];
+ [self.window makeFirstResponder:_field];
+}
+- (NSMenu *)contextMenuForIndexPath:(NSIndexPath *)indexPath {
+ NSDictionary *app=[self appAtIndexPath:indexPath];if(!app)return nil;
+ NSMenu *menu=NSMenu.new;
+ NSMenuItem *open=[menu addItemWithTitle:NSLocalizedString(@"Open",@"Menu item and footer hint verb: open the selected result; keep it short") action:@selector(menuOpenApp:) keyEquivalent:@""];
+ open.target=self;open.representedObject=app;
+ NSMenuItem *reveal=[menu addItemWithTitle:NSLocalizedString(@"Reveal in Finder",@"Action menu item") action:@selector(menuRevealApp:) keyEquivalent:@""];
+ reveal.target=self;reveal.representedObject=app;
+ [menu addItem:NSMenuItem.separatorItem];
+ BOOL hidden=[self isAppHidden:app];
+ NSMenuItem *toggle=[menu addItemWithTitle:hidden?NSLocalizedString(@"Show in Launchpad",@"Context menu item to unhide an app in the full-screen app grid"):NSLocalizedString(@"Hide from Launchpad",@"Context menu item to hide an app from the full-screen app grid") action:hidden?@selector(menuUnhideApp:):@selector(menuHideApp:) keyEquivalent:@""];
+ toggle.target=self;toggle.representedObject=app;
+ return menu;
+}
+- (void)menuOpenApp:(NSMenuItem *)sender {NSDictionary *app=sender.representedObject;if(app)[self launchApp:app reveal:NO];}
+- (void)menuRevealApp:(NSMenuItem *)sender {NSDictionary *app=sender.representedObject;if(app)[self launchApp:app reveal:YES];}
+- (void)menuHideApp:(NSMenuItem *)sender {
+ NSDictionary *app=sender.representedObject;if(!app)return;
+ [_hiddenIDs addObject:[self appIdentifierForApp:app]];[self saveHiddenIDs];
+ [self rebuildVisibleApps];[self rebuildRecentApps];[self applyFilterPreservingScroll:YES];
+}
+- (void)menuUnhideApp:(NSMenuItem *)sender {
+ NSDictionary *app=sender.representedObject;if(!app)return;
+ [_hiddenIDs removeObject:[self appIdentifierForApp:app]];[self saveHiddenIDs];
+ [self rebuildVisibleApps];[self rebuildRecentApps];[self applyFilterPreservingScroll:YES];
 }
 - (void)syncSelectionScroll:(BOOL)scroll {
  [_collectionView deselectAll:nil];
@@ -338,9 +483,9 @@ static const CGFloat ItemWidth=136,ItemHeight=146,IconSize=88,MinSpacing=22,Line
  for(NSScreen *candidate in NSScreen.screens)if(NSPointInRect(mouse,candidate.frame)){screen=candidate;break;}
  if(screen && !NSEqualRects(self.window.frame,screen.frame))[self.window setFrame:screen.frame display:NO];
  [self layoutForScreen:screen];
- _field.stringValue=@"";
+ _field.stringValue=@"";_showingHidden=NO;
  if(_dirty){[self refreshApps];}
- else{[self rebuildRecentApps];[self applyFilter];}
+ else{[self rebuildVisibleApps];[self rebuildRecentApps];[self applyFilterPreservingScroll:NO];}
  [NSApp activateIgnoringOtherApps:YES];[self.window makeKeyAndOrderFront:nil];[self.window makeFirstResponder:_field];
  SHMeasure(@"launchpad_activation",activated);
 }
@@ -353,13 +498,15 @@ static const CGFloat ItemWidth=136,ItemHeight=146,IconSize=88,MinSpacing=22,Line
 }
 - (void)windowDidResignKey:(NSNotification *)notification {(void)notification;if(self.window.isVisible)[self dismiss:NO];}
 - (void)windowDidChangeScreen:(NSNotification *)notification {(void)notification;if(self.window.isVisible)[self layoutForScreen:self.window.screen];}
-- (void)launchIndexPath:(NSIndexPath *)indexPath reveal:(BOOL)reveal {
- NSDictionary *app=[self appAtIndexPath:indexPath];
+- (void)launchApp:(NSDictionary *)app reveal:(BOOL)reveal {
  if(!app){NSBeep();return;}
  NSString *query=_field.stringValue;
  [_usage recordQuery:query result:app];
  [self dismiss:NO];
  if(self.openResult)self.openResult(app,reveal?@"reveal":@"open");
+}
+- (void)launchIndexPath:(NSIndexPath *)indexPath reveal:(BOOL)reveal {
+ [self launchApp:[self appAtIndexPath:indexPath] reveal:reveal];
 }
 - (NSIndexPath *)launchTarget {
  if([self appAtIndexPath:_selectedIndexPath])return _selectedIndexPath;
@@ -375,7 +522,7 @@ static const CGFloat ItemWidth=136,ItemHeight=146,IconSize=88,MinSpacing=22,Line
  }
  return NO;
 }
-- (void)controlTextDidChange:(NSNotification *)notification {(void)notification;[self applyFilter];}
+- (void)controlTextDidChange:(NSNotification *)notification {(void)notification;[self applyFilterPreservingScroll:NO];}
 - (NSIndexPath *)nextIndexPathFrom:(NSIndexPath *)current wrap:(BOOL)wrap {
  if(!current)return self.firstIndexPath;
  NSInteger sections=_showingRecent?2:1,s=current.section,i=current.item;
@@ -455,6 +602,7 @@ static const CGFloat ItemWidth=136,ItemHeight=146,IconSize=88,MinSpacing=22,Line
  SHLaunchpadItemView *view=(SHLaunchpadItemView *)item.view;
  view.hovered=[_hoveredIndexPath isEqual:indexPath];
  view.selectedState=[_selectedIndexPath isEqual:indexPath];
+ view.dimmed=_showingHidden && [self isAppHidden:app];
  NSImage *cached=[_icons objectForKey:path];
  item.imageView.image=cached;
  if(!cached && path.length && ![_loadingIcons containsObject:path]){

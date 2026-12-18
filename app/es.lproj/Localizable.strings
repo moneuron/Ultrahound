@@ -224,6 +224,12 @@
 "Hidden descendants, package contents, online-only placeholders, and Ultrahound’s own data are skipped. Symbolic links are listed without following them." = "Se omiten los ítems ocultos, el contenido de los paquetes, los marcadores de posición de archivos solo en línea y los datos propios de Ultrahound. Los enlaces simbólicos se listan sin seguirlos.";
 
 /* No comment */
+"Hide from Launchpad" = "Ocultar de Launchpad";
+
+/* No comment */
+"Hide hidden apps" = "Ocultar apps ocultas";
+
+/* No comment */
 "Indexing" = "Indexando";
 
 /* No comment */
@@ -420,6 +426,18 @@
 
 /* No comment */
 "Settings…" = "Ajustes…";
+
+/* No comment */
+"Show %@ hidden apps" = "Mostrar %@ apps ocultas";
+
+/* No comment */
+"Show 1 hidden app" = "Mostrar 1 app oculta";
+
+/* No comment */
+"Show All Hidden Apps" = "Mostrar todas las apps ocultas";
+
+/* No comment */
+"Show in Launchpad" = "Mostrar en Launchpad";
 
 /* No comment */
 "Shut Down" = "Apagar";

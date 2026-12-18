@@ -224,6 +224,12 @@
 "Hidden descendants, package contents, online-only placeholders, and Ultrahound’s own data are skipped. Symbolic links are listed without following them." = "非表示の項目、パッケージの内容、オンライン専用のプレースホルダ、Ultrahound自身のデータはスキップされます。シンボリックリンクはリンク先をたどらずに一覧に含まれます。";
 
 /* No comment */
+"Hide from Launchpad" = "Launchpadから非表示";
+
+/* No comment */
+"Hide hidden apps" = "非表示のアプリを隠す";
+
+/* No comment */
 "Indexing" = "インデックス作成中";
 
 /* No comment */
@@ -420,6 +426,18 @@
 
 /* No comment */
 "Settings…" = "設定…";
+
+/* No comment */
+"Show %@ hidden apps" = "%@ 件の非表示アプリを表示";
+
+/* No comment */
+"Show 1 hidden app" = "1 件の非表示アプリを表示";
+
+/* No comment */
+"Show All Hidden Apps" = "非表示のアプリをすべて表示";
+
+/* No comment */
+"Show in Launchpad" = "Launchpadに表示";
 
 /* No comment */
 "Shut Down" = "システム終了";

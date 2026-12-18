@@ -224,6 +224,12 @@
 "Hidden descendants, package contents, online-only placeholders, and Ultrahound’s own data are skipped. Symbolic links are listed without following them." = "会跳过隐藏的子项、包内容、仅在线存储的占位项以及Ultrahound自身的数据。符号链接会被列出，但不会跟随其目标。";
 
 /* No comment */
+"Hide from Launchpad" = "从启动台隐藏";
+
+/* No comment */
+"Hide hidden apps" = "隐藏已隐藏的 App";
+
+/* No comment */
 "Indexing" = "正在索引";
 
 /* No comment */
@@ -420,6 +426,18 @@
 
 /* No comment */
 "Settings…" = "设置…";
+
+/* No comment */
+"Show %@ hidden apps" = "显示 %@ 个已隐藏的 App";
+
+/* No comment */
+"Show 1 hidden app" = "显示 1 个已隐藏的 App";
+
+/* No comment */
+"Show All Hidden Apps" = "显示所有已隐藏的 App";
+
+/* No comment */
+"Show in Launchpad" = "在启动台中显示";
 
 /* No comment */
 "Shut Down" = "关机";
